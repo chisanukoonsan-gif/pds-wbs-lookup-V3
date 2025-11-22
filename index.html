@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDS WBS Code Lookup</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { font-family: 'Sarabun', sans-serif; background-color: #f8f9fa; padding: 20px; }
+        .container { max-width: 1000px; background: white; padding: 30px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        h1 { color: #0d6efd; margin-bottom: 20px; }
+        #searchInput { margin-bottom: 20px; padding: 15px; font-size: 1.1em; border: 2px solid #dee2e6; }
+        table { font-size: 0.95em; }
+        .wbs-code { font-weight: bold; color: #d63384; font-family: monospace; font-size: 1.1em; }
+        .badge-keyword { margin-right: 5px; background-color: #e9ecef; color: #495057; font-weight: normal; }
+    </style>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<div class="container">
+    <div class="text-center">
+        <h1>🔍 PDS WBS Code Search</h1>
+        <p class="text-muted">ระบบค้นหารหัส WBS สำหรับโครงการ (Group Project Development)</p>
+    </div>
+
+    <input type="text" id="searchInput" class="form-control" placeholder="พิมพ์คำค้นหา เช่น 'เสาเข็ม', 'Foundation', 'R.2.1' ...">
+
+    <div class="table-responsive">
+        <table class="table table-hover table-bordered" id="wbsTable">
+            <thead class="table-primary">
+                <tr>
+                    <th style="width: 20%;">WBS Code</th>
+                    <th style="width: 30%;">ชื่อไทย</th>
+                    <th style="width: 30%;">English Name</th>
+                    <th style="width: 20%;">Keywords</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody">
+                </tbody>
+        </table>
+    </div>
+    <div id="noResult" class="alert alert-warning text-center d-none">ไม่พบข้อมูลที่ค้นหา</div>
+</div>
+
+<script>
+    // ข้อมูล WBS ทั้งหมดจากไฟล์ Excel
+    const wbsData = [
+  { code: "R.2.1", th: "งานโครงสร้าง", en: "STRUCTURAL WORK", kw: "โครงสร้าง, Structural" },
+  { code: "R.2.1.81.71", th: "งานเสาเข็ม", en: "Piling work", kw: "เสาเข็ม, Piling" },
+  { code: "R.2.1.81.71.01", th: "งานเสาเข็ม", en: "Piling work", kw: "เสาเข็ม, Piling" },
+  { code: "R.2.1.81.71.98", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" },
+  { code: "R.2.1.81.72", th: "งานฐานราก", en: "Foundation work", kw: "ฐานราก, Foundation" },
+  { code: "R.2.1.81.72.01", th: "งานดิน", en: "Earth work", kw: "ดิน, Earth work" },
+  { code: "R.2.1.81.72.02", th: "คอนกรีตเสริมเหล็ก", en: "Reinforced concrete", kw: "คสล, คอนกรีต, Reinforced" },
+  { code: "R.2.1.81.72.98", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" },
+  { code: "R.2.1.81.73", th: "โครงสร้างใต้ดิน", en: "SUB-STRUCTURE", kw: "ใต้ดิน, Sub-structure" },
+  { code: "R.2.1.81.73.01", th: "งานดิน", en: "Earth work", kw: "ดิน, Earth work" },
+  { code: "R.2.1.81.73.02", th: "คอนกรีตเสริมเหล็ก", en: "Reinforced concrete", kw: "คสล, คอนกรีต, Reinforced" },
+  { code: "R.2.1.81.73.03", th: "คอนกรีตอัดแรง", en: "Post-tension concrete", kw: "อัดแรง, Post-tension" },
+  { code: "R.2.1.81.73.04", th: "คอนกรีตหล่อสำเร็จ", en: "Precasted concrete", kw: "หล่อสำเร็จ, Precast" },
+  { code: "R.2.1.81.73.05", th: "Metal Deck & Topping", en: "Metal Deck & Topping", kw: "Metal Deck, Topping" },
+  { code: "R.2.1.81.73.06", th: "โครงสร้างเหล็ก", en: "Steel structure", kw: "เหล็ก, Steel" },
+  { code: "R.2.1.81.73.07", th: "โครงสร้างไม้", en: "Timber structure", kw: "ไม้, Timber" },
+  { code: "R.2.1.81.73.08", th: "Diaphragm-Wall", en: "Diaphragm-Wall", kw: "Diaphragm, Wall, กำแพงกันดิน" },
+  { code: "R.2.1.81.73.09", th: "ระบบป้องกันดินพัง + Platform", en: "-", kw: "ป้องกันดินพัง, Platform" },
+  { code: "R.2.1.81.73.10", th: "ระบบกันซึมภายนอก", en: "External Waterproof system", kw: "กันซึม, Waterproof" },
+  { code: "R.2.1.81.73.11", th: "โครงสร้างใต้ดิน", en: "Sub-Structure", kw: "ใต้ดิน, Sub-Structure" },
+  { code: "R.2.1.81.73.98", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" },
+  { code: "R.2.1.81.21", th: "โครงสร้างเหนือดิน", en: "SUPER-STRUCTURE", kw: "เหนือดิน, Super-Structure" },
+  { code: "R.2.1.81.21.01", th: "คอนกรีตเสริมเหล็ก", en: "Reinforced concrete", kw: "คสล, คอนกรีต, Reinforced" },
+  { code: "R.2.1.81.21.02", th: "คอนกรีตอัดแรง", en: "Post-tension concrete", kw: "อัดแรง, Post-tension" },
+  { code: "R.2.1.81.21.03", th: "คอนกรีตหล่อสำเร็จ", en: "Precasted concrete", kw: "หล่อสำเร็จ, Precast" },
+  { code: "R.2.1.81.21.04", th: "Metal Deck & Topping", en: "Metal Deck & Topping", kw: "Metal Deck, Topping" },
+  { code: "R.2.1.81.21.05", th: "โครงสร้างเหล็ก", en: "Steel structure", kw: "เหล็ก, Steel" },
+  { code: "R.2.1.81.21.06", th: "โครงสร้างไม้", en: "Timber structure", kw: "ไม้, Timber" },
+  { code: "R.2.1.81.21.07", th: "โครงสร้างหลังคาเหล็ก", en: "Roof steel structure", kw: "หลังคา, Roof, Steel" },
+  { code: "R.2.1.81.21.08", th: "โครงสร้างเหนือดิน", en: "Super-Structure", kw: "เหนือดิน, Super-Structure" },
+  { code: "R.2.1.81.21.98", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" },
+  { code: "R.2.6", th: "งานสถาปัตยกรรม", en: "ARCHITECTURAL WORK", kw: "สถาปัตย์, Architectural" },
+  { code: "R.2.6.81.74", th: "งานสถาปัตยกรรมภายในอาคาร", en: "INTERNAL ARCHITECTURAL WORK", kw: "ภายใน, Internal" },
+  { code: "R.2.6.81.74.01", th: "พื้น และบัวเชิงผนัง", en: "Floor & base", kw: "พื้น, บัว, Floor, Base" },
+  { code: "R.2.6.81.74.02", th: "ผนัง", en: "Wall", kw: "ผนัง, Wall" },
+  { code: "R.2.6.81.74.03", th: "ฝ้าเพดาน", en: "Ceiling", kw: "ฝ้า, Ceiling" },
+  { code: "R.2.6.81.74.04", th: "ประตู และหน้าต่าง", en: "Door & windows", kw: "ประตู, หน้าต่าง, Door, Window" },
+  { code: "R.2.6.81.74.05", th: "บันได", en: "Stair", kw: "บันได, Stair" },
+  { code: "R.2.6.81.74.06", th: "ระบบกันซึม", en: "Waterproof system", kw: "กันซึม, Waterproof" },
+  { code: "R.2.6.81.74.07", th: "งานสถาปัตยกรรมภายในอาคาร", en: "Interal Architecture", kw: "ภายใน, Internal" },
+  { code: "R.2.6.81.74.98", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" },
+  { code: "R.2.6.81.75", th: "งานสถาปัตยกรรมภายนอกอาคาร", en: "EXTERNAL ARCHITECTURAL WORK", kw: "ภายนอก, External" },
+  { code: "R.2.6.81.75.01", th: "พื้น และบัวเชิงผนัง", en: "Floor & base", kw: "พื้น, บัว, Floor, Base" },
+  { code: "R.2.6.81.75.02", th: "เปลือกอาคาร", en: "Facade", kw: "เปลือกอาคาร, Facade" },
+  { code: "R.2.6.81.75.03", th: "ฝ้าเพดาน", en: "Ceiling", kw: "ฝ้า, Ceiling" },
+  { code: "R.2.6.81.75.04", th: "ประตู และหน้าต่าง", en: "Door & Windows", kw: "ประตู, หน้าต่าง, Door, Window" },
+  { code: "R.2.6.81.75.05", th: "บันได", en: "Stair", kw: "บันได, Stair" },
+  { code: "R.2.6.81.75.06", th: "หลังคา และอุปกรณ์", en: "Roof & Accessories", kw: "หลังคา, Roof" },
+  { code: "R.2.6.81.75.07", th: "หลังคาโปร่งแสง", en: "skylight", kw: "หลังคา, Skylight" },
+  { code: "R.2.6.81.75.08", th: "งานสถาปัตยกรรมภายนอกอาคาร", en: "External Architecture", kw: "ภายนอก, External" },
+  { code: "R.2.6.81.75.98", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" },
+  { code: "R.2.2", th: "งานตกแต่งภายใน", en: "INTERIOR DECORATIVE WORK", kw: "ตกแต่งภายใน, Interior" },
+  { code: "R.2.2.81.76", th: "งานตกแต่งภายในทั่วไป", en: "Interior Decorative Work", kw: "ตกแต่ง, Interior" },
+  { code: "R.2.2.81.76.01", th: "พื้นและบัวเชิงผนัง", en: "Floor Work and base - All Types", kw: "พื้น, บัว, Floor, Base" },
+  { code: "R.2.2.81.76.02", th: "ผนัง", en: "Partition", kw: "ผนัง, Partition" },
+  { code: "R.2.2.81.76.03", th: "ฝ้าเพดาน", en: "Ceiling Including Decoration Ceiling", kw: "ฝ้า, Ceiling" },
+  { code: "R.2.2.81.76.04", th: "ประตูและหน้าต่าง", en: "Door and windows", kw: "ประตู, หน้าต่าง, Door, Window" },
+  { code: "R.2.2.81.76.05", th: "บันได", en: "Stair", kw: "บันได, Stair" },
+  { code: "R.2.2.81.76.06", th: "สุขภัณฑ์", en: "Sanitary Valve & Ware", kw: "สุขภัณฑ์, Sanitary" },
+  { code: "R.2.2.81.76.07", th: "งานตกแต่งห้องน้ำ", en: "Toilet Decoration", kw: "ห้องน้ำ, Toilet" },
+  { code: "R.2.2.81.76.08", th: "ตกแต่งเสา", en: "Column decoration", kw: "เสา, Column" },
+  { code: "R.2.2.81.76.09", th: "งานตกแต่งหน้าร้าน", en: "Shop Front Decoration", kw: "หน้าร้าน, Shop Front" },
+  { code: "R.2.2.81.76.10", th: "งานราวกันตก", en: "Handrail work", kw: "ราวกันตก, Handrail" },
+  { code: "R.2.2.81.76.11", th: "ดวงโคมตกแต่ง", en: "Decorative lighting", kw: "โคมไฟ, Lighting" },
+  { code: "R.2.2.81.76.12", th: "Lift decoration", en: "Lift decoration", kw: "ลิฟต์, Lift" },
+  { code: "R.2.2.81.76.13", th: "Escalator decoration", en: "Escalator decoration", kw: "บันไดเลื่อน, Escalator" },
+  { code: "R.2.2.81.76.14", th: "Travelator decoration", en: "Travelator decoration", kw: "ทางเลื่อน, Travelator" },
+  { code: "R.2.2.81.76.15", th: "งานตกแต่งภายในทั่วไป", en: "Interior Decorative Work", kw: "ตกแต่ง, Interior" },
+  { code: "R.2.2.81.76.98", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" },
+  { code: "R.2.2.81.77", th: "งานตกแต่งเฟอร์นิเจอร์ลอยตัว และเฟอร์นิเจอร์ติดตั้งในที่", en: "Loose furniture & Buit-in Work", kw: "เฟอร์นิเจอร์, Furniture, Built-in" },
+  { code: "R.2.2.81.77.01", th: "งานกันแดด, ผ้าม่าน, มู่ลี่,ฟิลม์ และอุปกรณ์ประกอบ", en: "Sun screen, Curtain, blind, film and accessories", kw: "ผ้าม่าน, Curtain, Film" },
+  { code: "R.2.2.81.77.02", th: "งานตกแต่ง และเฟอร์นิเจอร์ติดตั้งในที่", en: "Decorative Work & Built-in furniture", kw: "ตกแต่ง, Built-in" },
+  { code: "R.2.2.81.77.03", th: "งานอุปกรณ์เวที ,รอก และโครง", en: "Stage equipment & Hoist & Truss", kw: "เวที, Stage, Truss" },
+  { code: "R.2.2.81.77.04", th: "งานเฟอร์นิเจอร์ลอยตัว", en: "Loose furniture", kw: "ลอยตัว, Loose furniture" },
+  { code: "R.2.2.81.77.05", th: "งานตกแต่งและเฟอร์นิเจอร์ติดตั้งในที่", en: "Built-in Furniture", kw: "ตกแต่ง, Built-in" },
+  { code: "R.2.2.81.77.98", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" },
+  { code: "R.2.4", th: "งานระบบประกอบอาคาร", en: "BUILDING SYSTEMS WORK", kw: "งานระบบ, System" },
+  { code: "R.2.4.81.31", th: "ระบบสุขาภิบาล", en: "SANITARY SYSTEM", kw: "สุขาภิบาล, Sanitary" },
+  { code: "R.2.4.81.31.01", th: "ระบบน้ำดี", en: "Water supply system", kw: "น้ำดี, Water supply" },
+  { code: "R.2.4.81.31.02", th: "ระบบระบายน้ำ", en: "Drainage system", kw: "ระบายน้ำ, Drainage" },
+  { code: "R.2.4.81.31.03", th: "ระบบบำบัดน้ำ", en: "Water treatment system", kw: "บำบัดน้ำ, Treatment" },
+  { code: "R.2.4.81.31.04", th: "ระบบน้ำรีไซเคิล", en: "Recycle water system", kw: "รีไซเคิล, Recycle" },
+  { code: "R.2.4.81.31.98", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" },
+  { code: "R.2.4.81.32", th: "ระบบไฟฟ้า", en: "ELECTRICAL SYSTEM", kw: "ไฟฟ้า, Electrical" },
+  { code: "R.2.4.81.32.01", th: "ระบบไฟฟ้าแรงสูง", en: "High tension", kw: "แรงสูง, High tension" },
+  { code: "R.2.4.81.32.02", th: "ระบบไฟฟ้าประธาน", en: "Main power distribution", kw: "เมนไฟฟ้า, Distribution" },
+  { code: "R.2.4.81.32.03", th: "ระบบไฟฟ้าแสงสว่างและปลั๊ก", en: "Lighting & Receptacle System", kw: "แสงสว่าง, Lighting, Plug" },
+  { code: "R.2.4.81.32.04", th: "ระบบสายดินและระบบป้องกันฟ้าผ่า", en: "Grounding and lightning", kw: "สายดิน, Grounding, ล่อฟ้า" },
+  { code: "R.2.4.81.32.05", th: "โคมไฟส่องสว่างทั่วไป", en: "General lighting fixture", kw: "โคมไฟ, Lighting" },
+  { code: "R.2.4.81.32.98", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" },
+  { code: "R.2.4.81.33", th: "ระบบสื่อสาร", en: "COMMUNICATION SYSTEM", kw: "สื่อสาร, Communication" },
+  { code: "R.2.4.81.33.01", th: "ระบบโทรศัพท์", en: "Telephone", kw: "โทรศัพท์, Telephone" },
+  { code: "R.2.4.81.33.02", th: "ระบบโครงข่ายสายคอมพิวเตอร์", en: "Computer network", kw: "คอมพิวเตอร์, Network" },
+  { code: "R.2.4.81.33.03", th: "ระบบเสียงประกาศสาธารณะ", en: "Public address", kw: "เสียงประกาศ, PA" },
+  { code: "R.2.4.81.33.04", th: "ระบบสายสัญญาณโทรทัศน์", en: "SMATV, IPTV", kw: "ทีวี, TV, Signal" },
+  { code: "R.2.4.81.33.05", th: "ระบบรักษาความปลอดภัย", en: "Security", kw: "ความปลอดภัย, Security, CCTV" },
+  { code: "R.2.4.81.33.06", th: "ระบบโสตทัศนูปกรณ์", en: "Audio visual", kw: "ภาพและเสียง, AV" },
+  { code: "R.2.4.81.33.07", th: "ระบบแจ้งเตือนเหตุเพลิงไหม้", en: "Fire alarm", kw: "แจ้งเหตุเพลิงไหม้, Fire alarm" },
+  { code: "R.2.4.81.33.08", th: "ระบบจัดการอาคาร", en: "Building management system", kw: "จัดการอาคาร, BMS" },
+  { code: "R.2.4.81.33.98", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" },
+  { code: "R.2.4.81.34", th: "ระบบเครื่องกล", en: "MECHANICAL SYSTEM", kw: "เครื่องกล, Mechanical" },
+  { code: "R.2.4.81.34.01", th: "ระบบปรับอากาศและระบายอากาศ", en: "HVAC", kw: "แอร์, ปรับอากาศ, HVAC" },
+  { code: "R.2.4.81.34.02", th: "ระบบดับเพลิง", en: "Fire suppression", kw: "ดับเพลิง, Fire suppression" },
+  { code: "R.2.4.81.34.03", th: "ระบบแก๊ส", en: "Gas system", kw: "แก๊ส, Gas" },
+  { code: "R.2.4.81.34.98", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" },
+  { code: "R.2.4.81.35", th: "ระบบขนส่ง", en: "CONVEYING SYSTEM", kw: "ขนส่ง, Conveying" },
+  { code: "R.2.4.81.35.01", th: "ลิฟท์โดยสาร/ขนส่ง", en: "Elevator", kw: "ลิฟต์, Elevator" },
+  { code: "R.2.4.81.35.02", th: "บันไดเลื่อน/ทางเลื่อน", en: "Escalator/Travelor", kw: "บันไดเลื่อน, Escalator" },
+  { code: "R.2.4.81.35.03", th: "เครน/รอก", en: "Crane/Hoist", kw: "เครน, รอก, Crane" },
+  { code: "R.2.4.81.35.98", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" },
+  { code: "R.2.4.81.36", th: "ระบบที่จอดรถ", en: "CARPARK MANAGEMENT SYSTEM", kw: "ที่จอดรถ, Carpark" },
+  { code: "R.2.4.81.36.01", th: "ระบบที่จอดรถ", en: "Carpark management system", kw: "ที่จอดรถ, Carpark" },
+  { code: "R.2.4.81.36.02", th: "ระบบแนะนำช่องจอด", en: "Guidance system", kw: "ช่องจอด, Guidance" },
+  { code: "R.2.4.81.36.98", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" },
+  { code: "R.2.5", th: "งานรื้อถอนบางส่วนและงานก่อสร้างพิเศษ", en: "ELEMENTAL DEMOLITION AND SPECIAL CONSTRUCTION WORK", kw: "รื้อถอน, ก่อสร้างพิเศษ" },
+  { code: "R.2.5.81.80", th: "งานรื้อถอนอาคารบางส่วน", en: "BUILDING ELEMENT DEMOLITION WORK", kw: "รื้อถอนอาคาร, Demolition" },
+  { code: "R.2.5.81.80.01", th: "งานรื้อถอนโครงสร้างบางส่วน", en: "Structure element demolition work", kw: "รื้อถอนโครงสร้าง, Structure" },
+  { code: "R.2.5.81.80.02", th: "งานรื้อ/สถาปัตยกรรม /งานตกแต่งภายใน", en: "Architectural /Interior demolition work", kw: "รื้อสถาปัตย์, Interior" },
+  { code: "R.2.5.81.80.03", th: "งานรื้อถอนงานระบบ", en: "Systems demolition work", kw: "รื้อถอนระบบ, System" },
+  { code: "R.2.5.81.80.98", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" },
+  { code: "R.2.5.81.81", th: "งานตัวอย่าง", en: "MOCK-UP", kw: "ตัวอย่าง, Mock-up" },
+  { code: "R.2.5.81.81.01", th: "งานตัวอย่าง", en: "MOCK-UP", kw: "ตัวอย่าง, Mock-up" },
+  { code: "R.2.5.81.82", th: "งานเสริมความแข็งแรง", en: "Strengthening Work", kw: "เสริมความแข็งแรง, Strengthening" },
+  { code: "R.2.5.81.82.01", th: "งานเสริมฐานราก", en: "Underpinning", kw: "ฐานราก, Underpinning" },
+  { code: "R.2.5.81.82.02", th: "งานเสริมกำลังโครงสร้าง", en: "Structural strengthening", kw: "เสริมกำลัง, Structure" },
+  { code: "R.2.5.81.82.98", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" },
+  { code: "R.2.5.81.98", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" },
+  { code: "R.2.5.81.98.98", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" },
+  { code: "R.2.3", th: "งานภายนอกอาคารและงานเตรียมการก่อสร้าง", en: "EXTERNAL WORK AND SITE WORKS", kw: "ภายนอก, External, Site" },
+  { code: "R.2.3.81.83", th: "งานเตรียมพื้นที่บริเวณก่อสร้าง", en: "SITE PREPARATION", kw: "เตรียมพื้นที่, Site prep" },
+  { code: "R.2.3.81.83.01", th: "งานปรับพื้นที่", en: "Site clearing", kw: "ปรับพื้นที่, Clearing" },
+  { code: "R.2.3.81.83.02", th: "งานขนย้ายวัตถุอันตราย หรือมีพิษ", en: "Hazardous waste removal", kw: "วัตถุอันตราย, Waste" },
+  { code: "R.2.3.81.83.03", th: "งานรื้อถอนสิ่งปลูกสร้าง", en: "Demolition work", kw: "รื้อถอน, Demolition" },
+  { code: "R.2.3.81.83.04", th: "งานย้ายระบบสาธารณูปโภค", en: "Facility relocation", kw: "ย้ายระบบ, Relocation" },
+  { code: "R.2.3.81.83.98", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" },
+  { code: "R.2.3.81.84", th: "งานภายนอกอาคาร", en: "EXTERNAL WORK", kw: "ภายนอก, External" },
+  { code: "R.2.3.81.84.01", th: "ถนนและผิวพื้น", en: "Pavement and surfaces", kw: "ถนน, Pavement" },
+  { code: "R.2.3.81.84.02", th: "ระบบระบายน้ำฝน", en: "Storm drain", kw: "ระบายน้ำฝน, Drain" },
+  { code: "R.2.3.81.84.03", th: "สิ่งอำนวยความสะดวกภายนอกอาคาร", en: "Amenity", kw: "สิ่งอำนวยความสะดวก, Amenity" },
+  { code: "R.2.3.81.84.04", th: "รั้วและประตู", en: "Fence and gate", kw: "รั้ว, ประตู, Fence, Gate" },
+  { code: "R.2.3.81.84.05", th: "ระบบกรองและปั๊มบ่อน้ำ", en: "Filteration and pump for pond", kw: "กรองน้ำ, ปั๊ม, Pump" },
+  { code: "R.2.3.81.84.98", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" },
+  { code: "R.2.3.81.85", th: "งานจัดสวนชั่วคราว", en: "Temporary Soft scape", kw: "จัดสวน, Landscape" },
+  { code: "R.2.3.81.85.01", th: "งานจัดสวนชั่วคราว", en: "Temporary Soft scape", kw: "จัดสวน, Landscape" },
+  { code: "R.2.3.81.85.02", th: "งานระบบรดน้ำชั่วคราว", en: "Temporary Landscape irrigation", kw: "รดน้ำ, Irrigation" },
+  { code: "R.2.3.81.85.03", th: "งานประติมากรรมชั่วคราว", en: "Temporary Sculptures", kw: "ประติมากรรม, Sculpture" },
+  { code: "R.2.3.81.85.98", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" },
+  { code: "R.2.3.81.86", th: "งานระบบภายนอกอาคาร", en: "EXTERIOR SYSTEM WORK", kw: "ระบบภายนอก, Exterior System" },
+  { code: "R.2.3.81.86.01", th: "ระบบสุขาภิบาล", en: "Sanitary system", kw: "สุขาภิบาล, Sanitary" },
+  { code: "R.2.3.81.86.02", th: "ระบบไฟฟ้า", en: "Electrical system", kw: "ไฟฟ้า, Electrical" },
+  { code: "R.2.3.81.86.03", th: "ระบบสื่อสาร", en: "Communication system", kw: "สื่อสาร, Communication" },
+  { code: "R.2.3.81.86.04", th: "ระบบเครื่องกล", en: "Mechanical system", kw: "เครื่องกล, Mechanical" },
+  { code: "R.2.3.81.86.05", th: "ระบบขนส่ง", en: "Conveying system", kw: "ขนส่ง, Conveying" },
+  { code: "R.2.3.81.86.06", th: "ระบบไฟฟ้าแสงสว่างภายนอกอาคารและไฟตกแต่งนอกอาคาร", en: "External and Decuration Lighting system", kw: "ไฟภายนอก, Lighting" },
+  { code: "R.2.3.81.86.98", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" },
+  { code: "R.2.9", th: "งานป้ายสัญลักษณ์", en: "SIGNAGE WORK", kw: "ป้าย, Signage" },
+  { code: "R.2.9.81.87", th: "ป้ายภายใน", en: "Internal Signage", kw: "ป้ายภายใน, Internal" },
+  { code: "R.2.9.81.87.01", th: "Graphic, Way finding, and Diarectery", en: "Graphic, Way finding, and Diarectery", kw: "กราฟิก, บอกทาง" },
+  { code: "R.2.9.81.87.02", th: "Advertising box", en: "Advertising box", kw: "ป้ายโฆษณา, Ad box" },
+  { code: "R.2.9.81.87.03", th: "งานป้ายสัญลักษณ์ภายใน", en: "Internal Signage Design", kw: "ป้ายสัญลักษณ์, Design" },
+  { code: "R.2.9.81.87.98", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" },
+  { code: "R.2.9.81.88", th: "ป้ายภายนอก", en: "External Signage", kw: "ป้ายภายนอก, External" },
+  { code: "R.2.9.81.88.01", th: "Pylon", en: "Pylon", kw: "ป้าย Pylon" },
+  { code: "R.2.9.81.88.02", th: "Graphic, Way finding, and Diarectery", en: "Graphic, Way finding, and Diarectery", kw: "กราฟิก, บอกทาง" },
+  { code: "R.2.9.81.88.03", th: "Advertising box", en: "Advertising box", kw: "ป้ายโฆษณา, Ad box" },
+  { code: "R.2.9.81.88.04", th: "งานป้ายสัญลักษณ์ภายนอก", en: "External Signage", kw: "ป้ายสัญลักษณ์, Signage" },
+  { code: "R.2.9.81.88.98", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" },
+  { code: "R.2.A", th: "งานภูมิทัศน์", en: "LANDSCAPE WORK", kw: "ภูมิทัศน์, Landscape" },
+  { code: "R.2.A.81.79", th: "งานภูมิทัศน์ภายใน", en: "INTERIOR LANDSCAPE", kw: "ภูมิทัศน์ภายใน, Interior" },
+  { code: "R.2.A.81.79.01", th: "งานจัดสวน", en: "Soft scape", kw: "จัดสวน, Soft scape" },
+  { code: "R.2.A.81.79.02", th: "งานระบบสำหรับการจัดสวน", en: "MEP Work for Landscape", kw: "ระบบสวน, MEP" },
+  { code: "R.2.A.81.79.03", th: "งานโครงสร้างและตกแต่งอื่นๆ เพื่อการจัดสวน", en: "Hard Scape", kw: "โครงสร้างสวน, Hard Scape" },
+  { code: "R.2.A.81.89", th: "งานภูมิทัศน์ภายนอก", en: "External Signage", kw: "ภูมิทัศน์ภายนอก, External" },
+  { code: "R.2.A.81.89.01", th: "งานจัดสวน", en: "Soft scape", kw: "จัดสวน, Soft scape" },
+  { code: "R.2.A.81.89.02", th: "งานระบบสำหรับการจัดสวน", en: "MEP Work for Landscape", kw: "ระบบสวน, MEP" },
+  { code: "R.2.A.81.89.03", th: "งานโครงสร้างและตกแต่งอื่นๆ เพื่อการจัดสวน", en: "Hard Scape", kw: "โครงสร้างสวน, Hard Scape" },
+  { code: "R.2.B", th: "งานอื่นๆ", en: "OTHER WORK", kw: "งานอื่นๆ, Other" },
+  { code: "R.2.B.81.90", th: "งานสาธารณูปโภค", en: "Infrastructure", kw: "สาธารณูปโภค, Infrastructure" },
+  { code: "R.2.B.81.90.01", th: "งานสะพานทางเชื่อม และสะพานยกระดับ", en: "Bridges, linkages", kw: "สะพาน, ทางเชื่อม, Bridge" },
+  { code: "R.2.B.81.90.98", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" },
+  { code: "R.2.B.81.91", th: "งานลักษณะพิเศษ", en: "Special feature", kw: "ลักษณะพิเศษ, Special" },
+  { code: "R.2.B.81.91.01", th: "งานประติมากรรม", en: "statue, sculpture", kw: "ประติมากรรม, Sculpture" },
+  { code: "R.2.B.81.91.02", th: "งานป้ายโฆษณา", en: "Advertising board, LED board", kw: "ป้ายโฆษณา, LED" },
+  { code: "R.2.B.81.91.98", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" },
+  { code: "R.2.B.81.92", th: "ค่าดำเนินการและกำไร", en: "Overhead & Profit", kw: "ดำเนินการ, กำไร, Overhead" },
+  { code: "R.2.B.81.92.01", th: "ค่าดำเนินการและกำไร", en: "Overhead & Profit", kw: "ดำเนินการ, กำไร, Overhead" },
+  { code: "R.2.B.81.92.98", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" },
+  { code: "R.3.0", th: "ส่วนกลาง (ค่าธรรมเนียม)", en: "-", kw: "ค่าธรรมเนียม, Fee" },
+  { code: "R.3.0.03.41", th: "ค่าธรรมเนียมออกแบบ และงานราชการ", en: "PROFESSIONAL & GOVERNMENT AUTHORITY FEE", kw: "ออกแบบ, ราชการ, Fee" },
+  { code: "R.3.0.03.41.01", th: "ค่าผู้ออกแบบ", en: "Design Concept fee", kw: "ผู้ออกแบบ, Design" },
+  { code: "R.3.0.03.41.02", th: "ค่าผู้ออกแบบพัฒนาแบบ", en: "Design Development fee", kw: "พัฒนาแบบ, DD" },
+  { code: "R.3.0.03.41.03", th: "ค่าจ้างที่ปรึกษา", en: "Consultant fee", kw: "ที่ปรึกษา, Consultant" },
+  { code: "R.3.0.03.41.04", th: "ค่าธรรมเนียมงานราชการ", en: "Goverment Authority fee", kw: "ราชการ, Authority" },
+  { code: "R.3.0.03.41.98", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" },
+  { code: "R.4.0", th: "ส่วนกลาง (ค่าบริหาร)", en: "-", kw: "บริหาร, CM" },
+  { code: "R.4.0.04.42", th: "ค่าจ้างบริหารควบคุมงานก่อสร้าง", en: "Construction management fee", kw: "บริหารงานก่อสร้าง, CM" },
+  { code: "R.4.0.04.42.01", th: "PM/CM/QS - S&A", en: "PM/CM/QS - S&A", kw: "PM, CM, QS, S&A" },
+  { code: "R.4.0.04.42.02", th: "PM/CM/QS - Interior", en: "PM/CM/QS - Interior", kw: "PM, CM, QS, Interior" },
+  { code: "R.4.0.04.42.03", th: "PM/CM/QS - M&E", en: "PM/CM/QS - M&E", kw: "PM, CM, QS, M&E" },
+  { code: "R.4.0.04.42.98", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" },
+  { code: "R.5.0", th: "ส่วนกลาง (ค่าใช้จ่ายสนาม)", en: "-", kw: "ค่าใช้จ่าย, Expense" },
+  { code: "R.5.0.05.43", th: "ค่าใช้จ่ายสนาม", en: "SITE EXPENSES", kw: "ค่าใช้จ่ายสนาม, Site Expense" },
+  { code: "R.5.0.05.43.01", th: "วัสดุและอุปกรณ์สำนักงาน", en: "Office supply", kw: "อุปกรณ์สำนักงาน, Supply" },
+  { code: "R.5.0.05.43.02", th: "ค่าบุคลากร", en: "Personnel expense", kw: "บุคลากร, Personnel" },
+  { code: "R.5.0.05.43.03", th: "ค่าภาษีและค่าธรรมเนียม", en: "Tax & duty", kw: "ภาษี, Tax" },
+  { code: "R.5.0.05.43.04", th: "ค่าประกันภัย", en: "Insurance fee", kw: "ประกันภัย, Insurance" },
+  { code: "R.5.0.05.43.05", th: "ค่าสวัสดิการพนักงาน", en: "Welfare expenses Other Staff not operation of project", kw: "สวัสดิการ, Welfare" },
+  { code: "R.5.0.05.43.06", th: "ค่าเดินทาง", en: "Travelling expenses", kw: "เดินทาง, Travel" },
+  { code: "R.5.0.05.43.07", th: "ค่าติดต่อสื่อสาร", en: "Correspondence fee", kw: "สื่อสาร, Correspondence" },
+  { code: "R.5.0.05.43.98", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" },
+  { code: "R.5.0.05.44", th: "ค่าต้นทุนทางอ้อม", en: "INDIRECT COSTS", kw: "ต้นทุนแฝง, Indirect" },
+  { code: "R.5.0.05.44.01", th: "ค่าสำรวจและทดสอบ", en: "Surveying and testing fee", kw: "สำรวจ, ทดสอบ, Survey" },
+  { code: "R.5.0.05.44.02", th: "ค่าทำความสะอาด", en: "Cleaning fee", kw: "ทำความสะอาด, Clean" },
+  { code: "R.5.0.05.44.03", th: "ค่าขนส่ง", en: "Transportation charge", kw: "ขนส่ง, Transport" },
+  { code: "R.5.0.05.44.04", th: "ค่าเอกสารและตัวอย่างวัสดุ อุปกรณ์", en: "Documentation and sample fee", kw: "เอกสาร, ตัวอย่าง, Doc" },
+  { code: "R.5.0.05.44.05", th: "ค่ารักษาภาวะแวดล้อมและความปลอดภัย", en: "Environmental measure/ Security fee", kw: "สิ่งแวดล้อม, Security" },
+  { code: "R.5.0.05.44.06", th: "ค่ารักษาชิ้นงาน", en: "Curing fee", kw: "รักษาชิ้นงาน, Curing" },
+  { code: "R.5.0.05.44.07", th: "ค่าประสานงาน", en: "Coordination fee", kw: "ประสานงาน, Coordinator" },
+  { code: "R.5.0.05.44.98", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" },
+  { code: "R.5.0.05.45", th: "ค่าใช้จ่ายสำหรับงานชั่วคราว", en: "TEMPORARY WORK EXPENSES", kw: "งานชั่วคราว, Temporary" },
+  { code: "R.5.0.05.45.01", th: "ค่าอาคารชั่วคราว", en: "Temporary house", kw: "อาคารชั่วคราว, House" },
+  { code: "R.5.0.05.45.02", th: "ค่าโครงสร้างชั่วคราว", en: "Temporary structure", kw: "โครงสร้างชั่วคราว, Structure" },
+  { code: "R.5.0.05.45.03", th: "ค่านั่งร้านชั่วคราว", en: "Temporary scaffolding", kw: "นั่งร้าน, Scaffold" },
+  { code: "R.5.0.05.45.04", th: "ค่าเครื่องจักรชั่วคราว", en: "Machine charge", kw: "เครื่องจักร, Machine" },
+  { code: "R.5.0.05.45.05", th: "ค่าสาธารณูปโภคชั่วคราว", en: "Temporary facilities", kw: "สาธารณูปโภค, Facility" },
+  { code: "R.5.0.05.45.06", th: "งานรื้อถอน", en: "Demolition Work", kw: "รื้อถอน, Demolition" },
+  { code: "R.5.0.05.45.07", th: "งานกั้นผนังชั่วคราว", en: "Temporary Hoarding Work", kw: "กั้นผนัง, Hoarding" },
+  { code: "R.5.0.05.45.08", th: "งานป้องกันชั่วคราว", en: "Protection Work", kw: "ป้องกัน, Protection" },
+  { code: "R.5.0.05.45.09", th: "Storage Work", en: "Storage Work", kw: "เก็บของ, Storage" },
+  { code: "R.5.0.05.45.98", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" },
+  { code: "R.5.0.05.46", th: "Sale Office and Furnitures", en: "Sale Office and Furnitures", kw: "สำนักงานขาย, Sale Office" },
+  { code: "R.5.0.05.46.01", th: "Sale Office construction ,landscape", en: "Sale Office construction ,landscape", kw: "ก่อสร้างสำนักงานขาย" },
+  { code: "R.5.0.05.46.02", th: "Furniture and Equipment", en: "Furniture and Equipment", kw: "เฟอร์นิเจอร์, อุปกรณ์" },
+  { code: "R.5.0.05.46.98", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" },
+  { code: "R.7.0", th: "ส่วนกลาง (IT & Equip)", en: "-", kw: "ไอที, อุปกรณ์" },
+  { code: "R.7.0.07.48", th: "IT HARDWARE & SOFTWARE", en: "IT HARDWARE & SOFTWARE", kw: "ฮาร์ดแวร์, ซอฟต์แวร์" },
+  { code: "R.7.0.07.48.01", th: "Front System", en: "Front System", kw: "ระบบหน้าบ้าน, Front" },
+  { code: "R.7.0.07.48.02", th: "Back Office System", en: "Back Office System", kw: "ระบบหลังบ้าน, Back Office" },
+  { code: "R.7.0.07.48.03", th: "Server Room", en: "Server Room", kw: "ห้องเซิร์ฟเวอร์" },
+  { code: "R.7.0.07.48.04", th: "System", en: "System", kw: "ระบบ, System" },
+  { code: "R.7.0.07.48.05", th: "Network", en: "Network", kw: "เครือข่าย, Network" },
+  { code: "R.7.0.07.48.06", th: "Cabling", en: "Cabling", kw: "เดินสาย, Cabling" },
+  { code: "R.7.0.07.48.07", th: "IT/POS Security Surveillance", en: "IT/POS Security Surveillance", kw: "กล้องวงจรปิด, Security" },
+  { code: "R.7.0.07.48.98", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" },
+  { code: "R.7.0.07.49", th: "ระบบกำจัดขยะ", en: "GARBAGE MACHINE", kw: "ขยะ, Garbage" },
+  { code: "R.7.0.07.49.01", th: "ระบบกำจัดขยะ", en: "Garbage machine", kw: "เครื่องกำจัดขยะ" },
+  { code: "R.7.0.07.49.98", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" },
+  { code: "R.7.0.07.50", th: "สนับสนุนการขาย", en: "SALE SUPPORT INSTRUMENT", kw: "สนับสนุนการขาย, Sale Support" },
+  { code: "R.7.0.07.50.01", th: "สนับสนุนการขาย", en: "Sale support instrument", kw: "อุปกรณ์ขาย" },
+  { code: "R.7.0.07.50.98", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" },
+  { code: "R.7.0.07.51", th: "ครุภัณฑ์ประจำสำนักงานพนักงาน", en: "OFFICE FURNITURE : BACK OFFICE", kw: "เฟอร์นิเจอร์สำนักงาน" },
+  { code: "R.7.0.07.51.01", th: "ครุภัณฑ์ประจำสำนักงานพนักงาน", en: "Office furniture : Back office", kw: "เฟอร์นิเจอร์, Office" },
+  { code: "R.7.0.07.51.98", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" },
+  { code: "R.7.0.07.52", th: "FACILITY EQUIPMENT", en: "FACILITY EQUIPMENT", kw: "อุปกรณ์อาคาร" },
+  { code: "R.7.0.07.52.01", th: "CCTV", en: "CCTV", kw: "กล้องวงจรปิด" },
+  { code: "R.7.0.07.52.02", th: "CMS", en: "CMS", kw: "CMS" },
+  { code: "R.7.0.07.52.03", th: "Facility Equipment", en: "Facility Equipment", kw: "อุปกรณ์" },
+  { code: "R.7.0.07.52.04", th: "การบริหารจัดการภายในอาคาร", en: "Building Management", kw: "จัดการอาคาร, Manage" },
+  { code: "R.7.0.07.52.98", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" },
+  { code: "R.7.0.07.53", th: "MARKETING EQUIPMENT", en: "MARKETING EQUIPMENT", kw: "การตลาด" },
+  { code: "R.7.0.07.53.01", th: "Marketing Equipment", en: "Marketing Equipment", kw: "อุปกรณ์การตลาด" },
+  { code: "R.7.0.07.53.02", th: "LED Screen", en: "LED Screen", kw: "จอ LED" },
+  { code: "R.7.0.07.53.98", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" },
+  { code: "R.7.0.07.54", th: "SPECIAL EQUIPMENT", en: "SPECIAL EQUIPMENT", kw: "อุปกรณ์พิเศษ" },
+  { code: "R.7.0.07.54.01", th: "Bar Equipment’s", en: "Bar Equipment’s", kw: "อุปกรณ์บาร์" },
+  { code: "R.7.0.07.54.02", th: "Kitchen Equipment", en: "Kitchen Equipment", kw: "อุปกรณ์ครัว" },
+  { code: "R.7.0.07.54.03", th: "Broadcast Equipment", en: "Broadcast Equipment", kw: "ออกอากาศ, Broadcast" },
+  { code: "R.7.0.07.54.04", th: "FF&E (Furniture Fixtures & Equipment)", en: "FF&E (Furniture Fixtures & Equipment)", kw: "FF&E" },
+  { code: "R.7.0.07.54.05", th: "HALL SEATING", en: "HALL SEATING", kw: "เก้าอี้, ที่นั่ง" },
+  { code: "R.7.0.07.54.06", th: "TSE (Theatrical Special Equipment)", en: "TSE (Theatrical Special Equipment)", kw: "TSE, อุปกรณ์โรงละคร" },
+  { code: "R.7.0.07.54.07", th: "STAGE", en: "STAGE", kw: "เวที" },
+  { code: "R.7.0.07.54.08", th: "CROWD BARRIER", en: "CROWD BARRIER", kw: "แผงกั้น" },
+  { code: "R.7.0.07.54.98", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" },
+  { code: "R.7.0.07.98", th: "สำรอง", en: "RESERVED", kw: "สำรอง, Reserved" },
+  { code: "R.7.0.07.98.99", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" },
+  { code: "R.8.0", th: "ส่วนกลาง", en: "Central Expenses / Administration", kw: "ส่วนกลาง, แอดมิน, Admin, Central" },
+  { code: "R.8.0.08.52", th: "ค่าบุคลากร", en: "Personnel Expenses", kw: "บุคลากร, Personnel, Staff, HR" },
+  { code: "R.8.0.08.52.01", th: "เงินเดือน", en: "Salary", kw: "เงินเดือน, Salary, Payroll, Wage" },
+  { code: "R.8.0.08.52.02", th: "ค่าล่วงเวลา", en: "Overtime", kw: "โอที, OT, Overtime, ล่วงเวลา" },
+  { code: "R.8.0.08.52.03", th: "สวัสดิการพนักงาน i.e. เบี้ยเลี้ยง", en: "Staff Welfare (i.e. Allowance)", kw: "สวัสดิการ, เบี้ยเลี้ยง, Welfare, Allowance" },
+  { code: "R.8.0.08.52.04", th: "ค่าอาหารและเครื่องดื่ม (บุคลากรภายใน)", en: "Food & Beverage (Internal Staff)", kw: "อาหาร, เครื่องดื่ม, F&B, Meal" },
+  { code: "R.8.0.08.52.05", th: "ค่ารักษาพยาบาล", en: "Medical Expenses", kw: "รักษาพยาบาล, Medical, Health" },
+  { code: "R.8.0.08.52.98", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" },
+  { code: "R.8.0.08.53", th: "ค่าซ่อมแซมบำรุงรักษา", en: "Repair & Maintenance", kw: "ซ่อมแซม, บำรุงรักษา, R&M, Maintenance" },
+  { code: "R.8.0.08.53.01", th: "ค่าซ่อมแซมบำรุงรักษา", en: "Repair & Maintenance", kw: "ซ่อมแซม, บำรุงรักษา, R&M" },
+  { code: "R.8.0.08.53.02", th: "ค่าทำความสะอาด", en: "Cleaning Fee", kw: "ทำความสะอาด, Cleaning, Maid, Janitor" },
+  { code: "R.8.0.08.53.03", th: "ค่ารักษาความปลอดภัย", en: "Security Fee", kw: "รปภ., Security, Guard, ความปลอดภัย" },
+  { code: "R.8.0.08.53.04", th: "ค่าบริการจัดการ", en: "Management Fee", kw: "บริการจัดการ, Management Fee" },
+  { code: "R.8.0.08.53.98", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" },
+  { code: "R.8.0.08.54", th: "General & Administrative expenses", en: "General & Administrative expenses", kw: "บริหารทั่วไป, G&A, Admin, General" },
+  { code: "R.8.0.08.54.01", th: "ค่าใช้จ่ายก่อนดำเนินการ", en: "Pre-opening Expenses", kw: "ก่อนดำเนินการ, Pre-opening, Start-up" },
+  { code: "R.8.0.08.54.98", th: "สำรอง", en: "Reserved", kw: "สำรอง, Reserved" }
+];
+
+    const searchInput = document.getElementById('searchInput');
+    const tableBody = document.getElementById('tableBody');
+    const noResult = document.getElementById('noResult');
+
+    function renderTable(data) {
+        tableBody.innerHTML = '';
+        if (data.length === 0) {
+            noResult.classList.remove('d-none');
+            return;
+        }
+        noResult.classList.add('d-none');
+        data.forEach(item => {
+            const row = `
+                <tr>
+                    <td><span class="wbs-code">${item.code}</span></td>
+                    <td>${item.th}</td>
+                    <td>${item.en}</td>
+                    <td><small class="text-muted">${item.kw}</small></td>
+                </tr>
+            `;
+            tableBody.innerHTML += row;
+        });
+    }
+
+    function filterData(query) {
+        const lowerQuery = query.toLowerCase();
+        return wbsData.filter(item => 
+            item.code.toLowerCase().includes(lowerQuery) ||
+            item.th.toLowerCase().includes(lowerQuery) ||
+            item.en.toLowerCase().includes(lowerQuery) ||
+            item.kw.toLowerCase().includes(lowerQuery)
+        );
+    }
+
+    // Initial Render
+    renderTable(wbsData);
+
+    // Search Event
+    searchInput.addEventListener('input', (e) => {
+        const filtered = filterData(e.target.value);
+        renderTable(filtered);
+    });
+</script>
+
+</body>
+</html>
